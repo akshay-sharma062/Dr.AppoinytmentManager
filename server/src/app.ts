@@ -6,6 +6,7 @@ import morgan from 'morgan';
 import { rateLimit } from 'express-rate-limit';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './utils/errors.js';
+import { seedDatabase } from './seedData.js';
 import authRoutes from './routes/auth.js';
 import doctorsRoutes from './routes/doctors.js';
 import appointmentsRoutes from './routes/appointments.js';
@@ -51,6 +52,22 @@ export function createApp() {
         timestamp: new Date().toISOString(),
       },
     });
+  });
+
+  app.post('/api/seed', async (req, res, next) => {
+    try {
+      if (req.headers['x-seed-key'] !== env.JWT_SECRET) {
+        res.status(403).json({
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Invalid seed key' },
+        });
+        return;
+      }
+      const creds = await seedDatabase();
+      res.status(200).json({ success: true, data: creds });
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.use('/api/auth', authRoutes);
