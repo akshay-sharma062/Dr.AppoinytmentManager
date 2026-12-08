@@ -1,0 +1,19 @@
+{
+  "name": "doctor-appointment-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-quality Doctor Appointment Management System with Patient and Doctor/Admin panels",
+  "scripts": {
+    "dev": "concurrently -n SERVER,CLIENT -c cyan,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+    "test": "npm --prefix server run test",
+    "test:e2e": "npm --prefix client run test:e2e",
+    "seed": "npm --prefix server run seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
+
