@@ -52,6 +52,9 @@ export function BookingWizardModal({
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
+  const [patientName, setPatientName] = useState('');
+  const [patientEmail, setPatientEmail] = useState('');
+  const [patientPhone, setPatientPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -61,6 +64,9 @@ export function BookingWizardModal({
       setSelectedSlot(null);
       setReason('');
       setNotes('');
+      setPatientName('');
+      setPatientEmail('');
+      setPatientPhone('');
     }
   }, [open, doctor?.id]);
 
@@ -107,15 +113,8 @@ export function BookingWizardModal({
   if (!doctor) return null;
 
   const handleConfirmBooking = async () => {
-    if (!user) {
-      toast.info('Please log in as a patient to complete your booking');
-      onOpenChange(false);
-      router.push('/login');
-      return;
-    }
-
-    if (user.role !== 'PATIENT') {
-      toast.error('Only patient accounts can book appointments');
+    if (user && user.role !== 'PATIENT') {
+      toast.error('Only patient or guest accounts can book appointments');
       return;
     }
 
@@ -123,24 +122,37 @@ export function BookingWizardModal({
 
     setSubmitting(true);
     try {
-      await apiFetch('/appointments', {
+      const endpoint = user ? '/appointments' : '/appointments/guest';
+      const payload = user
+        ? {
+            doctorId: doctor.id,
+            appointmentDate: date,
+            startTime: selectedSlot.startTime,
+            reason: reason.trim(),
+            notes: notes.trim(),
+          }
+        : {
+            doctorId: doctor.id,
+            appointmentDate: date,
+            startTime: selectedSlot.startTime,
+            reason: reason.trim(),
+            notes: notes.trim(),
+            patientName: patientName.trim(),
+            patientEmail: patientEmail.trim(),
+            patientPhone: patientPhone.trim(),
+          };
+
+      const data = await apiFetch<{ appointment: { _id: string } }>(endpoint, {
         method: 'POST',
-        body: JSON.stringify({
-          doctorId: doctor.id,
-          appointmentDate: date,
-          startTime: selectedSlot.startTime,
-          reason: reason.trim(),
-          notes: notes.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
 
-      toast.success('Appointment booked! Status is PENDING doctor confirmation.');
+      toast.success('Appointment reserved! Redirecting to payment...');
       onOpenChange(false);
       if (onSuccess) {
         onSuccess();
-      } else {
-        router.push('/dashboard/appointments');
       }
+      router.push(`/payment/${data.appointment._id}`);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Booking failed';
       toast.error(msg);
@@ -294,9 +306,51 @@ export function BookingWizardModal({
           </div>
         )}
 
-        {/* STEP 3: Reason & Notes */}
+        {/* STEP 3: Patient Details (if guest) & Reason & Notes */}
         {step === 3 && (
           <div className="space-y-4">
+            {!user && (
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">
+                    Patient Details (No Login Required)
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    placeholder="e.g. Rahul Verma"
+                    value={patientName}
+                    onChange={(e) => setPatientName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Email <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    type="email"
+                    placeholder="rahul@example.com"
+                    value={patientEmail}
+                    onChange={(e) => setPatientEmail(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Phone <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    type="tel"
+                    placeholder="+91 98765 43210"
+                    value={patientPhone}
+                    onChange={(e) => setPatientPhone(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
                 Reason for Visit <span className="text-red-500">*</span>
@@ -327,10 +381,16 @@ export function BookingWizardModal({
                 Back
               </Button>
               <Button
-                disabled={reason.trim().length < 3}
+                disabled={
+                  reason.trim().length < 3 ||
+                  (!user &&
+                    (patientName.trim().length < 2 ||
+                      !patientEmail.includes('@') ||
+                      patientPhone.trim().length < 7))
+                }
                 onClick={() => setStep(4)}
               >
-                Review Booking
+                Review &amp; Pay
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
@@ -365,14 +425,17 @@ export function BookingWizardModal({
 
                 <span className="text-slate-500">Reason:</span>
                 <span className="font-medium text-slate-900">{reason}</span>
+
+                {!user && (
+                  <>
+                    <span className="text-slate-500">Patient:</span>
+                    <span className="font-medium text-slate-900">
+                      {patientName} ({patientPhone})
+                    </span>
+                  </>
+                )}
               </div>
             </div>
-
-            {!user && (
-              <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
-                You will be redirected to log in before your booking is submitted.
-              </p>
-            )}
 
             <div className="flex justify-between">
               <Button variant="outline" onClick={() => setStep(3)} disabled={submitting}>
@@ -383,10 +446,10 @@ export function BookingWizardModal({
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Confirming...
+                    Processing...
                   </>
                 ) : (
-                  'Confirm Appointment'
+                  `Confirm & Pay ₹${doctor.consultationFee}`
                 )}
               </Button>
             </div>

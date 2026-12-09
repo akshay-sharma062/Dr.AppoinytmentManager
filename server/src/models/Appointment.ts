@@ -7,6 +7,9 @@ export type AppointmentStatus =
   | 'COMPLETED'
   | 'CANCELLED';
 
+export type PaymentStatus = 'UNPAID' | 'PAID';
+export type PaymentMethod = 'UPI' | 'CARD' | 'NETBANKING';
+
 export const ACTIVE_SLOT_STATUSES: AppointmentStatus[] = [
   'PENDING',
   'CONFIRMED',
@@ -24,6 +27,11 @@ export interface IAppointment extends Document {
   notes?: string;
   status: AppointmentStatus;
   cancellationReason?: string;
+  paymentStatus: PaymentStatus;
+  paymentAmount: number;
+  paymentMethod?: PaymentMethod;
+  paymentId?: string;
+  paidAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -83,6 +91,28 @@ const appointmentSchema = new Schema<IAppointment>(
       default: '',
       trim: true,
       maxlength: 500,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['UNPAID', 'PAID'],
+      default: 'UNPAID',
+      required: true,
+    },
+    paymentAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    paymentMethod: {
+      type: String,
+      enum: ['UPI', 'CARD', 'NETBANKING'],
+    },
+    paymentId: {
+      type: String,
+      trim: true,
+    },
+    paidAt: {
+      type: Date,
     },
   },
   {
